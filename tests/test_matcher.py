@@ -8,7 +8,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
 from resume_job_matcher.cli import main
-from resume_job_matcher.matcher import extract_resume_text, match_resume_to_jd
+from resume_job_matcher.matcher import extract_keywords, extract_resume_text, match_resume_to_jd
 from resume_job_matcher.web import create_app
 
 
@@ -37,6 +37,29 @@ def test_strong_vs_weak_match_scoring_and_keywords():
     assert "python" in strong_res.matched_keywords
     assert "docker" in weak_res.missing_keywords
     assert any("missing JD keywords" in s for s in weak_res.suggestions)
+
+
+def test_skill_aliases_match_in_both_directions_with_the_same_score():
+    short = "JS, K8s."
+    long = "JavaScript, Kubernetes."
+    for resume, jd in [(short, long), (long, short)]:
+        result = match_resume_to_jd(resume, jd)
+        assert result.matched_keywords == ["javascript", "kubernetes"]
+        assert not result.missing_keywords
+        assert result.score == 100.0
+
+
+def test_skill_aliases_keep_keyword_priority_and_do_not_double_count():
+    assert extract_keywords("tools tools k8s", limit=1) == ["kubernetes"]
+    result = match_resume_to_jd("JS", "js JavaScript K8s Kubernetes")
+    assert result.matched_keywords == ["javascript"]
+    assert result.missing_keywords == ["kubernetes"]
+
+
+def test_skill_aliases_require_whole_tokens():
+    result = match_resume_to_jd("Node.js JSX k8s-tools", "JavaScript Kubernetes")
+    assert not result.matched_keywords
+    assert result.missing_keywords == ["javascript", "kubernetes"]
 
 
 def test_pdf_extraction_via_reportlab():

@@ -10,6 +10,7 @@ import re
 from pypdf import PdfReader
 
 _WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9+#./-]{1,30}")
+_SYNONYMS = {"k8s": "kubernetes", "js": "javascript"}
 _STOPWORDS = {
     "and", "the", "for", "with", "that", "this", "from", "are", "was", "were",
     "have", "has", "will", "your", "our", "all", "you", "they", "their", "about",
@@ -66,7 +67,7 @@ def _normalize_tokens(text: str) -> list[str]:
     for raw in _WORD_RE.findall(text.lower()):
         clean = raw.strip(".-/")
         if len(clean) >= 2 and clean not in _STOPWORDS:
-            tokens.append(clean)
+            tokens.append(_SYNONYMS.get(clean, clean))
     return tokens
 
 
@@ -76,13 +77,14 @@ def extract_keywords(text: str, limit: int = 25) -> list[str]:
     found: list[str] = []
     seen: set[str] = set()
 
+    # Resolve aliases before the phrase pass so they retain the same priority.
+    counts = Counter(_normalize_tokens(text))
     for phrase in _PHRASES:
-        if re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", low):
+        if phrase in counts or re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", low):
             if phrase not in seen:
                 found.append(phrase)
                 seen.add(phrase)
 
-    counts = Counter(_normalize_tokens(text))
     for word, _ in counts.most_common(limit * 2):
         if word not in seen and not word.isdigit():
             found.append(word)
